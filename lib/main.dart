@@ -1,10 +1,10 @@
+import 'package:bantay_baha/core/app_restart.dart';
 import 'package:bantay_baha/core/locator.dart';
+import 'package:bantay_baha/data/services/background_service.dart';
 import 'package:bantay_baha/data/services/local_notification_service.dart';
-import 'package:bantay_baha/shell_scaffold.dart';
 import 'package:bantay_baha/ui/advisories/advisories_view.dart';
 import 'package:bantay_baha/ui/home/home_view.dart';
 import 'package:bantay_baha/ui/home/home_viewmodel.dart';
-import 'package:bantay_baha/ui/map/map_route_args.dart';
 import 'package:bantay_baha/ui/map/map_view.dart';
 import 'package:bantay_baha/ui/settings/settings_view.dart';
 import 'package:bantay_baha/ui/theme/app_theme.dart';
@@ -14,95 +14,98 @@ import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:provider/provider.dart';
 
-GoRouter _goRouter = GoRouter(
+GoRouter _createGoRouter() => GoRouter(
+  initialLocation: '/',
   routes: [
-    GoRoute(
-      path: '/',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: ChangeNotifierProvider(
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          ChangeNotifierProvider<HomeViewModel>(
             create: (_) => getIt<HomeViewModel>()..init(),
-            child: const HomeView(),
+            child: _AppShell(navigationShell: navigationShell),
           ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(-1.0, 0.0),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            );
-          },
-        );
-      },
-      routes: [
-        GoRoute(
-          path: '/advisories',
-          pageBuilder: (context, state) {
-            final model = state.extra! as HomeViewModel;
-            return CustomTransitionPage(
-              key: state.pageKey,
-              child: ChangeNotifierProvider.value(
-                value: model,
-                child: const AdvisoriesView(),
-              ),
-              transitionsBuilder:
-                  (context, animation, secondaryAnimation, child) {
-                    return SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(1.0, 0.0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    );
-                  },
-            );
-          },
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/', builder: (context, state) => const HomeView()),
+          ],
         ),
-        GoRoute(
-          path: '/map',
-          pageBuilder: (context, state) {
-            final args = state.extra! as MapRouteArgs;
-            return CustomTransitionPage(
-              key: state.pageKey,
-              child: ChangeNotifierProvider.value(
-                value: args.model,
-                child: MapView(selectedStationId: args.selectedStationId),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/map',
+              builder: (context, state) => MapView(
+                selectedStationId:
+                    state.uri.queryParameters['stationId'] ??
+                    state.extra as String?,
+                focusRequestId: state.uri.queryParameters['focus'],
               ),
-              transitionsBuilder:
-                  (context, animation, secondaryAnimation, child) {
-                    return SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(1.0, 0.0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    );
-                  },
-            );
-          },
+            ),
+          ],
         ),
-        GoRoute(
-          path: '/settings',
-          pageBuilder: (context, state) => CustomTransitionPage(
-            key: state.pageKey,
-            child: const SettingsView(),
-            transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              return SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(1.0, 0.0),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              );
-            },
-          ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/advisories',
+              builder: (context, state) => const AdvisoriesView(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/settings',
+              builder: (context, state) => const SettingsView(),
+            ),
+          ],
         ),
       ],
     ),
   ],
 );
+
+class _AppShell extends StatelessWidget {
+  const _AppShell({required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (index) {
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map_rounded),
+            label: 'Map',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.newspaper_outlined),
+            selectedIcon: Icon(Icons.newspaper_rounded),
+            label: 'Advisories',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings_rounded),
+            label: 'Settings',
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
@@ -112,6 +115,8 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  late final GoRouter _goRouter = _createGoRouter();
+
   @override
   Widget build(BuildContext context) {
     return Consumer<AppThemeController>(
@@ -124,19 +129,30 @@ class _MyAppState extends State<MyApp> {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    _goRouter.dispose();
+    super.dispose();
+  }
 }
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await MapLibreMap.preWarm();
   setupLocator();
-  await getIt<LocalNotificationService>().initialize();
+  final notificationService = getIt<LocalNotificationService>();
+  await notificationService.initialize();
   final themeController = getIt<AppThemeController>();
   await themeController.load();
+  await initializeBackgroundAlerts();
+  if (await notificationService.notificationsEnabled()) {
+    await schedulePeriodicTask();
+  }
   runApp(
     ChangeNotifierProvider.value(
       value: themeController,
-      child: const MyApp(),
+      child: const AppRestart(child: MyApp()),
     ),
   );
 }
