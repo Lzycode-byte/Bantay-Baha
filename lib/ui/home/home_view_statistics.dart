@@ -155,8 +155,10 @@ class _FilterBar extends StatelessWidget {
     required this.selected,
     required this.hasAttention,
     required this.onChanged,
+    required this.hasWatched,
   });
 
+  final bool hasWatched;
   final String selected;
   final bool hasAttention;
   final ValueChanged<String> onChanged;
@@ -176,7 +178,11 @@ class _FilterBar extends StatelessWidget {
       type: MaterialType.transparency,
       child: Wrap(
         spacing: 8,
-        children: [chip('All', true), chip('Needs attention', hasAttention)],
+        children: [
+          chip('All', true),
+          chip('Needs attention', hasAttention),
+          chip('Watched', hasWatched),
+        ],
       ),
     );
   }

@@ -3,8 +3,14 @@ part of 'home_view.dart';
 int _stationFocusRequestId = 0;
 
 class _StationCard extends StatelessWidget {
-  const _StationCard({required this.station});
+  const _StationCard({
+    required this.station,
+    required this.isWatched,
+    required this.onToggleWatch,
+  });
   final Station station;
+  final bool isWatched;
+  final VoidCallback onToggleWatch;
 
   @override
   Widget build(BuildContext context) {
@@ -71,10 +77,20 @@ class _StationCard extends StatelessWidget {
                       unit: 'mm',
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 22,
-                    color: scheme.onSurfaceVariant,
+                  IconButton(
+                    tooltip: isWatched
+                        ? 'Stop watching this station'
+                        : 'Watch this station for alerts',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onToggleWatch,
+                    icon: Icon(
+                      isWatched
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_none_rounded,
+                      color: isWatched
+                          ? AppTheme.brandBlue
+                          : scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

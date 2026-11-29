@@ -88,6 +88,11 @@ class _MapViewState extends State<MapView> {
   static const String _routeStartLayerId = 'route-start-marker';
   static const String _routeDestinationLayerId = 'route-destination-marker';
 
+  static const String _noahFloodUrl =
+      'pmtiles://https://huggingface.co/datasets/bettergovph/project-noah-hazard-maps/resolve/main/PMTiles/layers/flood_100yr.pmtiles';
+  static const String _noahFloodSourceId = 'noah-flood';
+  static const String _noahFloodLayerId = 'noah-flood-fill';
+
   MapLibreMapController? _controller;
 
   /// Only the id is stored. The Station itself is looked up from the
@@ -110,6 +115,8 @@ class _MapViewState extends State<MapView> {
   bool _roadSyncPending = false;
   bool _roadSyncRunning = false;
   bool _showHazardRoads = true;
+  bool _showFloodHeatmap = false;
+  bool _noahLayerAdded = false;
   MapEffectMode _mapEffectMode = MapEffectMode.staticMode;
   bool _mapEffectPreferenceLoaded = false;
   bool _mapEffectUpdatePending = false;
@@ -137,6 +144,42 @@ class _MapViewState extends State<MapView> {
   void initState() {
     super.initState();
     _loadMapEffectPreference();
+  }
+
+  Future<void> addNoahFloodLayer(MapLibreMapController? c) async {
+    if (c == null || _noahLayerAdded) return;
+    _noahLayerAdded = true;
+
+    try {
+      await c.addSource(
+        _noahFloodSourceId,
+        const VectorSourceProperties(
+          url: _noahFloodUrl,
+          minzoom: 11,
+          maxzoom: 12,
+          bounds: [116.9305, 5.3659, 126.5652, 20.9330],
+        ),
+      );
+      await c.addFillLayer(
+        _noahFloodSourceId,
+        _noahFloodLayerId,
+        const FillLayerProperties(
+          fillColor: [
+            'match', ['get', 'Var'],
+            1, '#4A90D9', // low
+            2, '#F5A623', // medium
+            3, '#D0021B', // high
+            'rgba(0,0,0,0)',
+          ],
+          fillOpacity: 0.45,
+        ),
+        sourceLayer: "flood_100yr",
+        minzoom: 13,
+      );
+    } catch (e) {
+      _noahLayerAdded = false;
+      rethrow;
+    }
   }
 
   void _onStationFeatureTapped(
@@ -236,8 +279,14 @@ class _MapViewState extends State<MapView> {
                         compassEnabled: true,
                         onMapCreated: (controller) {
                           _controller = controller;
+                          addNoahFloodLayer(controller);
                         },
                         onStyleLoadedCallback: () {
+                          if (_controller == null) return;
+                          _noahLayerAdded = false;
+                          if (_showFloodHeatmap) {
+                            addNoahFloodLayer(_controller);
+                          }
                           _styleReady = true;
                           _initializeStationLayers();
                         },
@@ -432,6 +481,42 @@ class _MapViewState extends State<MapView> {
                             _showHazardRoads
                                 ? Icons.route_rounded
                                 : Icons.route_outlined,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 16,
+                        bottom: 60,
+                        child: FloatingActionButton.small(
+                          heroTag: 'toggle-flood-hazard-heatmap',
+                          tooltip: _showFloodHeatmap
+                              ? 'Hide flood hazard heatmap'
+                              : 'Show flood hazard heatmap',
+                          onPressed: () async {
+                            final next = !_showFloodHeatmap;
+                            setState(() => _showFloodHeatmap = next);
+
+                            final c = _controller;
+                            if (c == null) return;
+
+                            if (!_noahLayerAdded) {
+                              if (next) {
+                                await addNoahFloodLayer(c);
+                              }
+                              return;
+                            }
+
+                            await c.setLayerProperties(
+                              _noahFloodLayerId,
+                              FillLayerProperties(
+                                visibility: next ? 'visible' : 'none',
+                              ),
+                            );
+                          },
+                          child: Icon(
+                            _showFloodHeatmap
+                                ? Icons.layers_rounded
+                                : Icons.layers_outlined,
                           ),
                         ),
                       ),

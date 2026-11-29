@@ -1,12 +1,12 @@
 # Bantay-Baha
 
-A real-time flood monitoring app built with Flutter and MapLibre. It pulls live flood station data from the Bahaba API, displays station markers on a map, and lets users inspect rainfall, water level, and risk categories for each station.
+A near real-time flood monitoring app built with Flutter and MapLibre. It pulls live flood station data from the Bahaba API, displays station markers on a map, and lets users inspect rainfall, water level, and risk categories for each station.
 
 ## Overview
 
 Bantay-Baha is designed for quick situational awareness during flood events. The app shows:
 
-- live flood station locations on a map
+- near live flood station locations on a map
 - station risk levels (`NORMAL`, `WARNING`, `ALARM`, `CRITICAL`)
 - rainfall data for 10-minute, 1-hour, and 24-hour windows
 - water level and 1-hour change
@@ -22,6 +22,11 @@ Bantay-Baha is designed for quick situational awareness during flood events. The
 - Tap a station to view detailed readings
 - Auto-refresh every 5 minutes
 - Fresh data loaded from the live endpoint
+
+## Known Limitations
+
+- Dependence on external data sources. The application relies on the bahaba API to retrieve flood station measurements, road hazard information, and flood advisories. It does not directly collect measurements from physical monitoring devices or independently verify reported conditions. Therefore, the accuracy, completeness, and availability of the information depend on the data provided by the external sources.
+- Internet connectivity and offline functionality. The application requires an internet connection to retrieve updated flood information, advisories, and route-planning results. Although it can display previously saved flood data and advisories when an internet connection is unavailable, these cached records may already be outdated and cannot provide newly retrieved information while offline.
 
 ## Tech stack
 

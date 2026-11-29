@@ -42,6 +42,9 @@ class _HomeViewState extends State<HomeView> {
                 : a.stationName.compareTo(b.stationName);
           });
 
+        final watchedCount = sorted
+            .where((s) => model.isStationWatched(s.stationId))
+            .length;
         final attentionCount = sorted.where((s) => !_isNormal(s)).length;
         final highRisk = model.metrics?.highRiskStationsCount ?? attentionCount;
         final peakLevel = model.metrics?.peakWaterLevel ?? 0.0;
@@ -57,6 +60,8 @@ class _HomeViewState extends State<HomeView> {
           switch (_stationFilter) {
             case 'Needs attention':
               return !_isNormal(station);
+            case 'Watched':
+              return model.isStationWatched(station.stationId);
             default:
               return true;
           }
@@ -260,6 +265,7 @@ class _HomeViewState extends State<HomeView> {
                           const SizedBox(height: 12),
                           _FilterBar(
                             selected: _stationFilter,
+                            hasWatched: watchedCount > 0,
                             hasAttention: attentionCount > 0,
                             onChanged: (filter) =>
                                 setState(() => _stationFilter = filter),
@@ -297,8 +303,17 @@ class _HomeViewState extends State<HomeView> {
                         itemCount: visible.length,
                         separatorBuilder: (context, index) =>
                             const SizedBox(height: 10),
-                        itemBuilder: (context, index) =>
-                            _StationCard(station: visible[index]),
+                        itemBuilder: (context, index) {
+                          final station = visible[index];
+                          return _StationCard(
+                            station: station,
+                            isWatched: model.isStationWatched(
+                              station.stationId,
+                            ),
+                            onToggleWatch: () =>
+                                model.toggleStationWatch(station.stationId),
+                          );
+                        },
                       ),
                     ),
                   ),
